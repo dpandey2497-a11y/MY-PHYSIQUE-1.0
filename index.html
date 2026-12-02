@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>ProFit Tracker PWA</title>
-  <link id="manifestLink" rel="manifest" href="">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/2964/2964514.png">
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -512,53 +513,27 @@
   </div>
 
   <script>
-    // ==================== PWA MANIFEST & SERVICE WORKER ====================
-    (function initPWA() {
-      const manifest = {
-        name: "ProFit Workout & Body Tracker",
-        short_name: "ProFit",
-        start_url: location.href,
-        display: "standalone",
-        background_color: "#0c0d12",
-        theme_color: "#f59e0b",
-        icons: [
-          {
-            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%230c0d12'/%3E%3Ctext x='50%25' y='55%25' font-size='260' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%92%AA%3C/text%3E%3C/svg%3E",
-            sizes: "512x512",
-            type: "image/svg+xml"
-          }
-        ]
-      };
-      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-      document.getElementById('manifestLink').href = URL.createObjectURL(manifestBlob);
-
-      if ('serviceWorker' in navigator) {
-        const swCode = `
-          self.addEventListener('install', e => self.skipWaiting());
-          self.addEventListener('activate', e => self.clients.claim());
-          self.addEventListener('fetch', e => {
-            e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-          });
-        `;
-        const swBlob = new Blob([swCode], { type: 'application/javascript' });
-        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-      }
-
-      let deferredPrompt;
-      const installBtn = document.getElementById('installBtn');
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-        installBtn.classList.remove('hidden');
+    // ==================== REAL SERVICE WORKER & INSTALL PROMPT ====================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => console.log('SW Error:', err));
       });
-      installBtn.addEventListener('click', async () => {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        installBtn.classList.add('hidden');
-      });
-    })();
+    }
+
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
 
     // ==================== STATE & DEFAULT DATA ====================
     const MUSCLES = ["Chest", "Back", "Triceps", "Biceps", "Shoulders", "Legs", "Core/Abs", "Full Body"];
@@ -579,10 +554,10 @@
       theme: 'night',
       activeMuscle: 'Chest',
       exercises: DEFAULT_EXERCISES,
-      activeSets: {}, // { "Barbell Bench Press": { date: "2026-12-03", sets: [{kg:20, reps:10, done:false}] } }
-      workoutHistory: [], // [{ id, muscle, exercise, date, sets: [{kg, reps}] }]
-      bodyWeight: [], // [{ id, date, weight }]
-      measurements: [] // [{ id, date, part, value }]
+      activeSets: {},
+      workoutHistory: [],
+      bodyWeight: [],
+      measurements: []
     };
 
     function saveData() {
@@ -757,13 +732,11 @@
             </div>
           </div>
 
-          <!-- Per-Exercise Calendar Picker -->
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl" style="background-color: var(--bg-secondary);">
             <span class="text-sm font-extrabold flex items-center gap-1.5">📅 Session Date:</span>
             <input type="date" value="${state.date}" onchange="updateExerciseDate('${exName}', this.value)" class="input-box !w-auto !py-1.5 !text-sm">
           </div>
 
-          <!-- Column Headers -->
           <div class="grid grid-cols-12 gap-2 text-xs font-black opacity-70 text-center pt-1">
             <div class="col-span-2">SET</div>
             <div class="col-span-4">WEIGHT (KG)</div>
@@ -841,7 +814,6 @@
         sets: validSets
       });
 
-      // Reset checkboxes
       state.sets.forEach(s => s.done = false);
       saveData();
       renderExercises();
@@ -1063,7 +1035,6 @@
         diffEl.textContent = '--';
       }
 
-      // Filter for chart
       const filter = document.getElementById('bwChartFilter').value;
       const now = new Date();
       let chartData = sorted;
@@ -1106,7 +1077,6 @@
         }
       });
 
-      // Weekly & Monthly Summary
       const summaryBox = document.getElementById('bwSummaryList');
       const byWeek = {};
       sorted.forEach(item => {
@@ -1125,7 +1095,6 @@
         `;
       }).join('') || `<p class="text-sm opacity-70">Log weights to see weekly breakdown.</p>`;
 
-      // History List
       const histBox = document.getElementById('bwHistoryList');
       histBox.innerHTML = [...sorted].reverse().map(item => `
         <div class="flex items-center justify-between p-3 rounded-xl border" style="border-color: var(--border);">
